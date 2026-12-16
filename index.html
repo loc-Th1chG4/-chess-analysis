@@ -234,6 +234,9 @@ img.pc.fxm{filter:url(#pcmetal) drop-shadow(0 2px 2px #0006)!important}
 <option value="full">Máy mạnh, giống chess.com (tải 100 MB lần đầu)</option>
 <option value="lite">Máy nhẹ (2 MB, nhanh, kém chính xác hơn)</option>
 </select>
+<select id="par" aria-label="Số máy chạy song song" title="Số máy Stockfish chạy cùng lúc. Nhiều hơn = nhanh hơn nhưng tốn RAM hơn (máy mạnh khoảng 350 MB RAM mỗi máy).">
+<option value="0">Song song: tự động</option><option value="1">1 máy</option><option value="2">2 máy</option><option value="4">4 máy</option><option value="6">6 máy</option><option value="8">8 máy</option><option value="12">12 máy</option><option value="16">16 máy</option>
+</select>
 <label class="btn">Mở tệp .pgn<input type="file" id="file" accept=".pgn,.txt" hidden></label>
 <span id="status">Đang tải…</span>
 </div>
@@ -465,11 +468,12 @@ function initEngine(kind){
 }
 // extra single-thread engines that run in parallel during a review (each position is still searched exactly the same way)
 let pool=[],poolKind=null,poolTimer=null;
-function poolSize(kind){
- const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||(cores>=8?8:4);
- const byMem=kind==='full'?(mem>=8?4:mem>=4?2:1):(mem>=4?6:3);
- return Math.max(1,Math.min(cores-1,byMem,S.threads||99));
+function autoPar(kind){
+ const cores=navigator.hardwareConcurrency||8,mem=navigator.deviceMemory||8;
+ const byMem=kind==='full'?(mem>=8?8:mem>=4?3:1):(mem>=4?12:4);
+ return Math.max(1,Math.min(Math.max(cores-2,2),byMem));
 }
+function poolSize(kind){const v=+($('#par')?.value||0);return v>0?v:autoPar(kind)}
 function spawnEngine(kind,src){
  return new Promise((res,rej)=>{
   const w=new Worker(src),o={w,h:null,kind,post:m=>w.postMessage(m),setH:f=>{o.h=f}};
@@ -488,7 +492,7 @@ async function getPool(kind,n){
  const main={post:m=>eng.postMessage(m),setH:f=>{handler=f}};
  return [main,...pool.slice(0,n-1)];
 }
-function releasePool(){clearTimeout(poolTimer);poolTimer=setTimeout(()=>{pool.forEach(o=>o.w.terminate());pool=[]},90000)}
+function releasePool(){clearTimeout(poolTimer);poolTimer=setTimeout(()=>{pool.forEach(o=>o.w.terminate());pool=[]},300000)}
 const sc=(t,v)=>t==='mate'?(v>0?10000-v*10:-10000-v*10):v;
 function analyse(fen,depth,E){
  E=E||{post:m=>eng.postMessage(m),setH:f=>{handler=f}};
@@ -1032,6 +1036,8 @@ async function run(){
 
 $('#pgn').value='';
 $('#eng').value=S.engine;
+$('#par').value=String(S.par||0);$('#par').options[0].textContent=`Song song: tự động (${autoPar(S.engine)} máy)`;
+$('#par').onchange=()=>{S.par=+$('#par').value;save()};
 $('#eng').onchange=run;
 $('#go').onclick=run;
 $('#user').value=S.user||'';$('#site').value=S.site||'cc';
