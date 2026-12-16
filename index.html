@@ -128,6 +128,8 @@ dialog::backdrop{background:#000a}
 img.pc{width:100%;height:100%;display:block;filter:none!important}
 img.pc.fxg{filter:url(#pcglass) drop-shadow(0 3px 3px #0004)!important}
 img.pc.b.fxg{filter:url(#pcglassb) drop-shadow(0 3px 3px #0005)!important}
+img.pc.fxs{filter:url(#pcsk) drop-shadow(0 2px 1px #0003)!important}
+img.pc.b.fxs{filter:url(#pcskb) drop-shadow(0 2px 1px #0004)!important}
 img.pc.fxm{filter:url(#pcmetal) drop-shadow(0 2px 2px #0006)!important}
 .mini2 img.pc{width:30px;height:30px}.prev img.pc{width:56px;height:56px}
 .endfx{position:absolute;inset:0;z-index:4;pointer-events:none}
@@ -179,6 +181,33 @@ img.pc.fxm{filter:url(#pcmetal) drop-shadow(0 2px 2px #0006)!important}
 <feSpecularLighting in="b" surfaceScale="5" specularConstant=".9" specularExponent="30" lighting-color="#dfeaf5" result="s"><feDistantLight azimuth="225" elevation="55"/></feSpecularLighting>
 <feComposite in="s" in2="SourceAlpha" operator="in" result="sp"/>
 <feMerge><feMergeNode in="body"/><feMergeNode in="rimc"/><feMergeNode in="sp"/></feMerge>
+</filter>
+<filter id="pcsk" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+<feColorMatrix in="SourceGraphic" type="saturate" values="0" result="g"/>
+<feComponentTransfer in="g" result="gl"><feFuncR type="linear" slope=".9" intercept=".08"/><feFuncG type="linear" slope=".9" intercept=".09"/><feFuncB type="linear" slope=".9" intercept=".1"/></feComponentTransfer>
+<feOffset in="SourceAlpha" dx="-3.5" dy="-2.5" result="sh"/>
+<feComposite in="SourceAlpha" in2="sh" operator="out" result="shade"/>
+<feTurbulence type="fractalNoise" baseFrequency="1.4 0.06" numOctaves="1" seed="3" result="t"/>
+<feColorMatrix in="t" values="0 0 0 0 .25 0 0 0 0 .27 0 0 0 0 .3 3 0 0 0 -1.2" result="hatch"/>
+<feComposite in="hatch" in2="shade" operator="in" result="hs"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="8" result="p"/>
+<feColorMatrix in="p" values="0 0 0 0 .3 0 0 0 0 .3 0 0 0 0 .32 1.1 0 0 0 -.85" result="pg"/>
+<feComposite in="pg" in2="SourceAlpha" operator="in" result="grain"/>
+<feMorphology in="SourceAlpha" operator="dilate" radius=".8" result="dl"/>
+<feFlood flood-color="#1d1f22"/><feComposite in2="dl" operator="in" result="ol"/>
+<feMerge result="m"><feMergeNode in="ol"/><feMergeNode in="gl"/><feMergeNode in="hs"/><feMergeNode in="grain"/></feMerge>
+</filter>
+<filter id="pcskb" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+<feColorMatrix in="SourceGraphic" values=".3 .3 .3 0 .17  .3 .3 .3 0 .18  .3 .3 .3 0 .2  0 0 0 1 0" result="g"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.9 0.035" numOctaves="2" seed="12" result="t"/>
+<feColorMatrix in="t" values="0 0 0 0 .7 0 0 0 0 .72 0 0 0 0 .76 4 0 0 0 -2.55" result="scr"/>
+<feComposite in="scr" in2="SourceAlpha" operator="in" result="sc"/>
+<feOffset in="SourceAlpha" dx="3" dy="2.5" result="hl0"/>
+<feComposite in="SourceAlpha" in2="hl0" operator="out" result="hl1"/>
+<feFlood flood-color="#9aa2ab" flood-opacity=".55"/><feComposite in2="hl1" operator="in" result="hl"/>
+<feMorphology in="SourceAlpha" operator="dilate" radius=".8" result="dl"/>
+<feFlood flood-color="#121314"/><feComposite in2="dl" operator="in" result="ol"/>
+<feMerge><feMergeNode in="ol"/><feMergeNode in="g"/><feMergeNode in="hl"/><feMergeNode in="sc"/></feMerge>
 </filter></svg>
 <header><div class="in">
 <h1>Phân tích ván cờ</h1>
@@ -548,11 +577,12 @@ const BOARDS=[
  ['teal','Lam ngọc','#dcefed','#3f8f8a'],['tourney','Giải đấu','#f5f5f5','#4f7d5c'],['gray','Xám','#dcdcdc','#a0a0a0'],['marble','Cẩm thạch','#f2f2f2','#a9a9a9','marble'],
  ['stone','Đá','#d6d1c7','#8b857a','marble'],['dmarble','Cẩm thạch tối','#8a8a8a','#3c3c3c','marble'],['dark','Tối','#6b6b6b','#3a3a3a'],['night','Đêm','#566173','#1f2937']
 ].map(([id,n,l,d,t])=>({id,n,l,d,t}));
+const SKETCH=[['s-staunty','Phác thảo','staunty'],['s-california','Phác thảo cổ điển','california'],['s-cburnett','Phác thảo Lichess','cburnett']].map(([id,n,base])=>({id,n,base,fx:1}));
 const GLASS=[['g-cburnett','Thủy tinh','cburnett'],['g-merida','Thủy tinh Merida','merida'],['g-staunty','Thủy tinh chạm','staunty']].map(([id,n,base])=>({id,n,base,fx:1}));
 const METAL=[['m-staunty','Kim loại chạm','staunty'],['m-california','Kim loại cổ điển','california'],['m-cburnett','Bạc Lichess','cburnett'],['m-maestro','Bạc Maestro','maestro']].map(([id,n,base])=>({id,n,base,fx:1}));
 const IMGSETS=[['cburnett','Lichess'],['merida','Merida'],['california','California'],['cardinal','Cardinal'],['maestro','Maestro'],['staunty','Staunty'],['tatiana','Tatiana'],['fresca','Fresca'],['gioco','Gioco'],['dubrovny','Dubrovny'],['icpieces','IC'],['chessnut','Chessnut'],['fantasy','Fantasy'],['spatial','Spatial'],['celtic','Celtic'],['mpchess','MP Chess'],['anarcandy','Kẹo ngọt'],['papercut','Cắt giấy'],['pixel','Pixel'],['rhosgfx','Rhos'],['horsey','Horsey'],['shapes','Hình khối'],['alpha','Alpha'],['leipzig','Leipzig'],['companion','Companion'],['chess7','Chess7'],['caliente','Caliente'],['chessboart','ChessboArt'],['cooke','Cooke'],['firi','Firi'],['kiwen-suwi','Kiwen'],['minimal-warmth','Ấm áp'],['monarchy','Monarchy'],['pirouetti','Pirouetti'],['shahi-ivory-brown','Ngà voi'],['totoy','Totoy'],['xkcd','Nét vẽ tay'],['letter','Chữ cái']].map(([id,n])=>({id,n,img:1}));
-const isImg=id=>IMGSETS.some(x=>x.id===id)||METAL.some(x=>x.id===id)||GLASS.some(x=>x.id===id);
-const baseOf=id=>{const m=METAL.find(x=>x.id===id)||GLASS.find(x=>x.id===id);return m?m.base:id};
+const isImg=id=>IMGSETS.some(x=>x.id===id)||METAL.some(x=>x.id===id)||GLASS.some(x=>x.id===id)||SKETCH.some(x=>x.id===id);
+const baseOf=id=>{const m=METAL.find(x=>x.id===id)||GLASS.find(x=>x.id===id)||SKETCH.find(x=>x.id===id);return m?m.base:id};
 const URI={},asked={};
 function pieceSrc(set,k){
  const P=window.PS&&window.PS[set];
@@ -560,8 +590,8 @@ function pieceSrc(set,k){
  return URI[set+k]||(URI[set+k]=P[k].startsWith('data:')?P[k]:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(P[k]));
 }
 window.addEventListener('psload',()=>{drawBoard();if($('#set').open)drawSettings()});
-const pieceHTML=(c,t,set=S.pieces)=>{const u=isImg(set)&&pieceSrc(baseOf(set),c+t.toUpperCase());return u?`<img class="pc ${c}${set.startsWith('m-')?' fxm':set.startsWith('g-')?' fxg':''}" src="${u}" alt="" draggable="false">`:`<span class="pc ${c}">${GL[t]}</span>`};
-const PIECES=[...GLASS,...METAL,...IMGSETS,...[['classic','Cổ điển'],['bold','Viền đậm'],['gold','Vàng & đồng'],['ice','Băng'],['wood','Gỗ'],['marble','Cẩm thạch'],['gem','Ngọc lục & hồng ngọc'],['neon','Neon']].map(([id,n])=>({id,n}))];
+const pieceHTML=(c,t,set=S.pieces)=>{const u=isImg(set)&&pieceSrc(baseOf(set),c+t.toUpperCase());return u?`<img class="pc ${c}${set.startsWith('m-')?' fxm':set.startsWith('g-')?' fxg':set.startsWith('s-')?' fxs':''}" src="${u}" alt="" draggable="false">`:`<span class="pc ${c}">${GL[t]}</span>`};
+const PIECES=[...SKETCH,...GLASS,...METAL,...IMGSETS,...[['classic','Cổ điển'],['bold','Viền đậm'],['gold','Vàng & đồng'],['ice','Băng'],['wood','Gỗ'],['marble','Cẩm thạch'],['gem','Ngọc lục & hồng ngọc'],['neon','Neon']].map(([id,n])=>({id,n}))];
 const ANIMS=[['off','Tắt',0,''],['slow','Chậm',420,'ease'],['medium','Trung bình (mặc định)',220,'ease'],['fast','Nhanh',110,'linear'],['nature','Tự nhiên',340,'cubic-bezier(.45,.05,.25,1)'],['arcade','Arcade',320,'cubic-bezier(.3,1.7,.55,1)'],['dynamic','Năng động',260,'cubic-bezier(.05,.9,.2,1)']].map(([id,n,d,e])=>({id,n,d,e}));
 const S={board:'ash',pieces:'m-staunty',anim:'medium',coords:true,hl:true,sound:true,arrows:true,engine:matchMedia('(pointer:coarse)').matches?'lite':'full'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('pt-set')||'{}'))}catch(e){}
