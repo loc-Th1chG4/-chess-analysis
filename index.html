@@ -463,20 +463,47 @@ function initEngine(kind){
  });
  return engReady;
 }
+// extra single-thread engines that run in parallel during a review (each position is still searched exactly the same way)
+let pool=[],poolKind=null,poolTimer=null;
+function poolSize(kind){
+ const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||(cores>=8?8:4);
+ const byMem=kind==='full'?(mem>=8?4:mem>=4?2:1):(mem>=4?6:3);
+ return Math.max(1,Math.min(cores-1,byMem,S.threads||99));
+}
+function spawnEngine(kind,src){
+ return new Promise((res,rej)=>{
+  const w=new Worker(src),o={w,h:null,kind,post:m=>w.postMessage(m),setH:f=>{o.h=f}};
+  w.onerror=()=>rej(new Error('worker'));
+  w.onmessage=e=>{const l=String(e.data);if(o.h)o.h(l)};
+  o.h=l=>{if(l==='uciok'){w.postMessage('setoption name MultiPV value 2');w.postMessage('isready')}else if(l==='readyok'){o.h=null;res(o)}};
+  w.postMessage('uci');
+ });
+}
+async function getPool(kind,n){
+ clearTimeout(poolTimer);
+ if(poolKind!==kind){pool.forEach(o=>o.w.terminate());pool=[];poolKind=kind}
+ const src=kind==='full'?'engine/stockfish-19-single.js#'+encodeURIComponent(await loadFull()):'engine/stockfish-19-lite-single.js';
+ const need=n-1-pool.length;
+ if(need>0){const got=await Promise.allSettled(Array.from({length:need},()=>spawnEngine(kind,src)));for(const g of got)if(g.status==='fulfilled')pool.push(g.value)}
+ const main={post:m=>eng.postMessage(m),setH:f=>{handler=f}};
+ return [main,...pool.slice(0,n-1)];
+}
+function releasePool(){clearTimeout(poolTimer);poolTimer=setTimeout(()=>{pool.forEach(o=>o.w.terminate());pool=[]},90000)}
 const sc=(t,v)=>t==='mate'?(v>0?10000-v*10:-10000-v*10):v;
-function analyse(fen,depth){
+function analyse(fen,depth,E){
+ E=E||{post:m=>eng.postMessage(m),setH:f=>{handler=f}};
  return new Promise(res=>{
   const r={};
-  handler=l=>{
+  E.setH(l=>{
    if(l.startsWith('info')&&l.includes(' pv ')){
     const k=+((l.match(/ multipv (\d+)/)||[0,1])[1]),s=l.match(/ score (cp|mate) (-?\d+)/),pv=l.match(/ pv (\S+)/);
     if(s&&pv)r[k]={cp:sc(s[1],+s[2]),mate:s[1]==='mate'?+s[2]:null,mv:pv[1]};
    }else if(l.startsWith('bestmove')){
-    handler=null;const best=l.split(' ')[1];
+    E.setH(null);const best=l.split(' ')[1];
     res({cp:r[1]?r[1].cp:0,mate:r[1]?r[1].mate:null,best:best&&best!=='(none)'?best:null,cp2:r[2]?r[2].cp:null});
    }
-  };
-  eng.postMessage('position fen '+fen);eng.postMessage('go depth '+depth);
+  });
+  E.post('ucinewgame');E.post('position fen '+fen);E.post('go depth '+depth);
  });
 }
 
@@ -700,9 +727,9 @@ function sqAt(e){const r=$('#board').getBoundingClientRect(),c=Math.floor((e.cli
  if(c<0||c>7||rr<0||rr>7)return null;return'abcdefgh'[flip?7-c:c]+((flip?rr:7-rr)+1)}
 // sounds: synthesized (no audio files). Each theme = resonant body modes + filtered noise transient.
 const SOUNDS=[
- {id:'wood',n:'Gỗ (mặc định)',modes:[[190,.09,.5],[430,.05,.28],[1150,.02,.12]],nf:1800,nq:.9,nv:1.1,nd:.035,chime:[880,1175]},
- {id:'wood2',n:'Gỗ sáng',modes:[[320,.06,.4],[760,.035,.25],[1900,.015,.1]],nf:2600,nq:1.1,nv:1,nd:.03,chime:[988,1319]},
- {id:'felt',n:'Nỉ êm',modes:[[140,.07,.45],[300,.04,.15]],nf:700,nq:.7,nv:.7,nd:.04,chime:[660,880],lp:1}, 
+ {id:'wood',n:'Gỗ (mặc định)',wood:1,body:[[150,.022,.55],[310,.014,.22]],nf:1100,nv:1.5,nd:.012,drop:.75,chime:[880,1175]},
+ {id:'wood2',n:'Gỗ sáng',wood:1,body:[[240,.016,.4],[520,.01,.16]],nf:1900,nv:1.3,nd:.009,drop:.8,chime:[988,1319]},
+ {id:'felt',n:'Nỉ êm',wood:1,body:[[120,.03,.4]],nf:550,nv:1,nd:.018,drop:.7,chime:[660,880]},
  {id:'marble',n:'Đá cẩm thạch',modes:[[620,.05,.3],[1480,.04,.22],[3100,.02,.1]],nf:3800,nq:1.2,nv:1,nd:.02,chime:[1047,1568]},
  {id:'metal',n:'Kim loại',modes:[[870,.35,.18],[1330,.28,.13],[2210,.2,.08],[3050,.12,.05]],nf:4200,nq:2,nv:.6,nd:.015,chime:[1319,1760]},
  {id:'glass',n:'Thủy tinh',modes:[[1760,.25,.16],[2640,.18,.1],[4180,.1,.05]],nf:6000,nq:3,nv:.45,nd:.01,chime:[2093,2637]},
@@ -724,6 +751,9 @@ function snd(kind,theme){
   const hit=(at=0,v=1,pitch=1)=>{
    if(P.pop){tone(520*pitch,.09,.35*v,at,'sine',260*pitch);noise(at,.25*v,.01,3000,1);return}
    if(P.beep){tone(660*pitch,.05,.12*v,at,'square');tone(330*pitch,.05,.06*v,at+.02,'square');return}
+   if(P.wood){// wooden "thock": lowpassed click + very short, strongly damped low body with a falling pitch (no ringing)
+    noise(at,P.nv*v,P.nd,P.nf*pitch,.7,'lowpass');noise(at,.35*v,.004,P.nf*2.2*pitch,1,'bandpass');
+    for(const[f,d,a]of P.body)tone(f*pitch,d,a*v,at,'sine',f*pitch*P.drop);return}
    noise(at,P.nv*v,P.nd,P.nf*pitch,P.nq,P.lp?'lowpass':'bandpass');
    for(const[f,d,a]of P.modes)tone(f*pitch,d,a*v,at);
   };
@@ -965,23 +995,37 @@ async function run(){
  const kind=$('#eng').value;S.engine=kind;save();
  try{st.textContent='Đang khởi động máy phân tích…';await initEngine(kind)}catch(e){st.textContent='Không tải được Stockfish: '+e.message+(kind==='full'?'. Hãy thử chọn Máy nhẹ.':'');return}
  if(handler){eng.postMessage('stop')}
+ pool.forEach(o=>{if(o.h)o.w.postMessage('stop')});
  await busy;
  if(id!==runId)return;
  const depth=+$('#depth').value,n=G.fens.length;
  let done;busy=new Promise(r=>done=r);running=true;
- const t0=performance.now();
- for(let i=0;i<n;i++){
-  if(id!==runId)break;
-  const c=new Chess(G.fens[i]);
-  if(c.game_over()){ev[i]={cp:c.in_checkmate()?-10000:0,mate:c.in_checkmate()?0:null,best:null,cp2:null}}
-  else ev[i]=await analyse(G.fens[i],depth);
-  if(id!==runId)break;
-  reclassify();
-  bar.style.width=((i+1)/n*100)+'%';
-  const per=(performance.now()-t0)/(i+1),left=Math.round(per*(n-i-1)/1000);
-  st.textContent=`Đang phân tích ${i+1}/${n} thế cờ${left>2?` · còn khoảng ${left} giây`:''}`;
-  show();
- }
+ let engines=[{post:m=>eng.postMessage(m),setH:f=>{handler=f}}];
+ const want=Math.min(poolSize(kind),Math.ceil(n/4));
+ if(want>1){st.textContent=`Đang khởi động ${want} máy phân tích chạy song song…`;try{engines=await getPool(kind,want)}catch(e){}}
+ if(id!==runId){done();running=false;return}
+ const t0=performance.now();let finished=0,lastDraw=0;
+ // each engine walks its own contiguous block (keeps hash locality like a single engine); idle engines take half of the largest remaining block
+ const k=engines.length,blocks=engines.map((_,j)=>({next:Math.floor(n*j/k),end:Math.floor(n*(j+1)/k)}));
+ const tick=()=>{finished++;bar.style.width=(finished/n*100)+'%';
+  const per=(performance.now()-t0)/finished,left=Math.round(per*(n-finished)/1000);
+  st.textContent=`Đang phân tích ${finished}/${n} thế cờ${k>1?` · ${k} máy song song`:''}${left>2?` · còn khoảng ${left} giây`:''}`;
+  const now=performance.now();if(now-lastDraw>250||finished===n){lastDraw=now;reclassify();show()}};
+ const worker=async(E,b)=>{
+  for(;;){
+   if(id!==runId)return;
+   if(b.next>=b.end){let big=null;for(const o of blocks)if(o!==b&&(!big||o.end-o.next>big.end-big.next))big=o;
+    if(!big||big.end-big.next<2)return;const mid=big.next+Math.ceil((big.end-big.next)/2);b.next=mid;b.end=big.end;big.end=mid}
+   const i=b.next++;
+   const c=new Chess(G.fens[i]);
+   if(c.game_over())ev[i]={cp:c.in_checkmate()?-10000:0,mate:c.in_checkmate()?0:null,best:null,cp2:null};
+   else{const r=await analyse(G.fens[i],depth,E);if(id!==runId)return;ev[i]=r}
+   tick();
+  }
+ };
+ await Promise.all(engines.map((E,j)=>worker(E,blocks[j])));
+ if(id===runId){reclassify();show()}
+ releasePool();
  done();running=false;
  if(id===runId){st.textContent=`Xong ${G.plies.length} nước · độ sâu ${depth} · ${kind==='full'?'máy mạnh':'máy nhẹ'} · đã lưu`;saveGame(depth,kind)}
 }
