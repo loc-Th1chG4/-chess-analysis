@@ -27,13 +27,17 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
 button:focus-visible,select:focus-visible,label.btn:focus-within{outline:3px solid #f2b53a;outline-offset:2px}
 #status{color:var(--mute);font-size:14px}
 .prog{height:4px;background:var(--line);border-radius:2px;margin-top:10px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
-.grid{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:20px;margin-top:16px;align-items:start}
-@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.grid{display:grid;grid-template-columns:minmax(0,var(--bw,600px)) minmax(300px,1fr);gap:20px;margin-top:16px;align-items:start}
+main{max-width:max(1240px,calc(var(--bw,600px) + 460px))}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}#rs{display:none}}
+#rs{position:absolute;right:-9px;bottom:-9px;width:24px;height:24px;cursor:nwse-resize;z-index:6;touch-action:none;border-radius:4px;opacity:.75;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 8L8 20M20 13l-7 7M20 18l-2 2' stroke='%23999' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center/100% no-repeat}
+#rs:hover,#rs.on{opacity:1;background-color:#3cc8f033}
+#rsz{position:absolute;right:20px;bottom:20px;z-index:7;background:#000c;color:#fff;font:600 13px ui-monospace,monospace;padding:3px 8px;border-radius:6px;pointer-events:none;display:none}
 .pl{display:flex;justify-content:space-between;align-items:center;padding:6px 2px 6px 32px;font-weight:600}
 .pl small{color:var(--mute);font-weight:400}
 .clock{font:700 18px ui-monospace,monospace;padding:4px 12px;border-radius:6px;background:var(--line)}
 .clock.on{background:var(--ink);color:var(--bg)}
-.br{display:flex;gap:8px}
+.br{display:flex;gap:8px;position:relative}
 #evbar{width:24px;flex:none;background:#3a3d42;border-radius:4px;position:relative;overflow:hidden}
 #evbar i{position:absolute;left:0;right:0;bottom:0;background:#f4f4f4;transition:height .3s}
 #evbar b{position:absolute;left:0;right:0;font:700 10px sans-serif;text-align:center;z-index:1}
@@ -169,7 +173,7 @@ img.pc{width:100%;height:100%;display:block;filter:none!important}
 <div class="grid">
 <section>
 <div class="pl" id="ptop"></div>
-<div class="br"><div id="evbar"><b id="evt"></b><i id="evf"></i></div><div id="board"></div></div>
+<div class="br"><div id="evbar"><b id="evt"></b><i id="evf"></i></div><div id="board"></div><div id="rs" role="slider" aria-label="Kéo để đổi kích thước bàn cờ" title="Kéo để đổi kích thước bàn cờ" tabindex="0"></div><span id="rsz"></span></div>
 <div class="pl" id="pbot"></div>
 <div class="nav">
 <button id="b0" aria-label="Về đầu">⏮</button><button id="b1" aria-label="Lùi">◀</button><button id="b2" aria-label="Tiến">▶</button><button id="b3" aria-label="Về cuối">⏭</button><button id="bf" aria-label="Lật bàn cờ">⇅</button><button id="bs" aria-label="Giao diện"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
@@ -914,6 +918,21 @@ $('#imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{
   if(Array.isArray(d.games)){const ks=new Set(games.map(x=>x.key));games=[...games,...d.games.filter(x=>x&&x.key&&!ks.has(x.key))].slice(0,150);LS.set('pt-games',games)}
   drawSaved();show();$('#savemsg').textContent='Đã nhập '+(d.games?d.games.length:0)+' ván và cài đặt.';
  }catch(err){$('#savemsg').textContent='Tệp không hợp lệ.'}})};
+// board resize
+{const rs=$('#rs'),tip=$('#rsz'),root=document.documentElement;
+ const maxW=()=>Math.max(320,Math.min(1400,$('main').clientWidth+400,innerWidth-360));
+ const setW=w=>{w=Math.round(Math.max(300,Math.min(maxW(),w)));root.style.setProperty('--bw',w+'px');return w};
+ if(S.boardW)setW(S.boardW);
+ let st=null;
+ rs.addEventListener('pointerdown',e=>{e.preventDefault();st={x:e.clientX,y:e.clientY,w:$('#board').closest('section').getBoundingClientRect().width};rs.setPointerCapture(e.pointerId);rs.classList.add('on');tip.style.display='block'});
+ rs.addEventListener('pointermove',e=>{if(!st)return;const d=Math.max(e.clientX-st.x,e.clientY-st.y);const w=setW(st.w+d);tip.textContent=w+' px';drawGraph()});
+ const end=()=>{if(!st)return;st=null;rs.classList.remove('on');tip.style.display='none';S.boardW=parseInt(getComputedStyle(root).getPropertyValue('--bw'))||null;save();drawGraph()};
+ rs.addEventListener('pointerup',end);rs.addEventListener('pointercancel',end);
+ rs.addEventListener('dblclick',()=>{root.style.removeProperty('--bw');S.boardW=null;save();drawGraph()});
+ rs.addEventListener('keydown',e=>{const cur0=$('#board').closest('section').getBoundingClientRect().width;let w=null;
+  if(e.key==='ArrowRight'||e.key==='ArrowUp')w=cur0+20;else if(e.key==='ArrowLeft'||e.key==='ArrowDown')w=cur0-20;
+  if(w!=null){e.preventDefault();e.stopPropagation();S.boardW=setW(w);save();drawGraph()}});
+}
 applyTheme();drawSaved();
 if(games.length)openGame(games[0]);else{show();run()}
 }
