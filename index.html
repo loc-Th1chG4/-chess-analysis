@@ -593,8 +593,9 @@ window.addEventListener('psload',()=>{drawBoard();if($('#set').open)drawSettings
 const pieceHTML=(c,t,set=S.pieces)=>{const u=isImg(set)&&pieceSrc(baseOf(set),c+t.toUpperCase());return u?`<img class="pc ${c}${set.startsWith('m-')?' fxm':set.startsWith('g-')?' fxg':set.startsWith('s-')?' fxs':''}" src="${u}" alt="" draggable="false">`:`<span class="pc ${c}">${GL[t]}</span>`};
 const PIECES=[...SKETCH,...GLASS,...METAL,...IMGSETS,...[['classic','Cổ điển'],['bold','Viền đậm'],['gold','Vàng & đồng'],['ice','Băng'],['wood','Gỗ'],['marble','Cẩm thạch'],['gem','Ngọc lục & hồng ngọc'],['neon','Neon']].map(([id,n])=>({id,n}))];
 const ANIMS=[['off','Tắt',0,''],['slow','Chậm',420,'ease'],['medium','Trung bình (mặc định)',220,'ease'],['fast','Nhanh',110,'linear'],['nature','Tự nhiên',340,'cubic-bezier(.45,.05,.25,1)'],['arcade','Arcade',320,'cubic-bezier(.3,1.7,.55,1)'],['dynamic','Năng động',260,'cubic-bezier(.05,.9,.2,1)']].map(([id,n,d,e])=>({id,n,d,e}));
-const S={board:'ash',pieces:'m-staunty',anim:'medium',coords:true,hl:true,sound:true,arrows:true,engine:matchMedia('(pointer:coarse)').matches?'lite':'full'};
+const S={board:'icy',pieces:'s-staunty',anim:'medium',coords:true,hl:true,sound:true,arrows:true,engine:matchMedia('(pointer:coarse)').matches?'lite':'full'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('pt-set')||'{}'))}catch(e){}
+if((S.look|0)<2){S.board='icy';S.pieces='s-staunty';S.look=2;try{localStorage.setItem('pt-set',JSON.stringify(S))}catch(e){}}
 const save=()=>{try{localStorage.setItem('pt-set',JSON.stringify(S))}catch(e){}};
 function applyTheme(){const b=BOARDS.find(x=>x.id===S.board)||BOARDS[0],el=$('#board');el.style.setProperty('--lt',b.l);el.style.setProperty('--dk',b.d);el.dataset.tex=b.t||'';el.dataset.ps=S.pieces}
 let prevCur=0;
