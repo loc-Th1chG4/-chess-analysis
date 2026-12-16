@@ -126,6 +126,8 @@ dialog::backdrop{background:#000a}
 .prev{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:64px;margin:6px 0 4px;border-radius:4px;overflow:hidden;width:max-content;--lt:#ecd8b6;--dk:#ad8058}
 .prev .pc{font-size:46px}
 img.pc{width:100%;height:100%;display:block;filter:none!important}
+img.pc.fxg{filter:url(#pcglass) drop-shadow(0 3px 3px #0004)!important}
+img.pc.b.fxg{filter:url(#pcglassb) drop-shadow(0 3px 3px #0005)!important}
 img.pc.fxm{filter:url(#pcmetal) drop-shadow(0 2px 2px #0006)!important}
 .mini2 img.pc{width:30px;height:30px}.prev img.pc{width:56px;height:56px}
 .endfx{position:absolute;inset:0;z-index:4;pointer-events:none}
@@ -157,6 +159,26 @@ img.pc.fxm{filter:url(#pcmetal) drop-shadow(0 2px 2px #0006)!important}
 <feSpecularLighting in="b" surfaceScale="2.5" specularConstant=".9" specularExponent="18" lighting-color="#ffffff" result="s"><feDistantLight azimuth="235" elevation="50"/></feSpecularLighting>
 <feComposite in="m" in2="s" operator="arithmetic" k2="1" k3=".45" result="lit"/>
 <feComposite in="lit" in2="SourceAlpha" operator="in"/>
+</filter>
+<filter id="pcglass" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+<feColorMatrix in="SourceGraphic" values=".85 0 0 0 .1  0 .9 0 0 .12  0 0 .95 0 .16  0 0 0 .5 0" result="body"/>
+<feMorphology in="SourceAlpha" operator="erode" radius="1.3" result="er"/>
+<feComposite in="SourceAlpha" in2="er" operator="out" result="rim"/>
+<feFlood flood-color="#f2faff" flood-opacity=".95"/><feComposite in2="rim" operator="in" result="rimc"/>
+<feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="b"/>
+<feSpecularLighting in="b" surfaceScale="5" specularConstant="1.3" specularExponent="28" lighting-color="#ffffff" result="s"><feDistantLight azimuth="225" elevation="55"/></feSpecularLighting>
+<feComposite in="s" in2="SourceAlpha" operator="in" result="sp"/>
+<feMerge><feMergeNode in="body"/><feMergeNode in="rimc"/><feMergeNode in="sp"/></feMerge>
+</filter>
+<filter id="pcglassb" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+<feColorMatrix in="SourceGraphic" values=".6 0 0 0 .05  0 .65 0 0 .07  0 0 .7 0 .1  0 0 0 .82 0" result="body"/>
+<feMorphology in="SourceAlpha" operator="erode" radius="1.1" result="er"/>
+<feComposite in="SourceAlpha" in2="er" operator="out" result="rim"/>
+<feFlood flood-color="#8fa6bb" flood-opacity=".6"/><feComposite in2="rim" operator="in" result="rimc"/>
+<feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="b"/>
+<feSpecularLighting in="b" surfaceScale="5" specularConstant=".9" specularExponent="30" lighting-color="#dfeaf5" result="s"><feDistantLight azimuth="225" elevation="55"/></feSpecularLighting>
+<feComposite in="s" in2="SourceAlpha" operator="in" result="sp"/>
+<feMerge><feMergeNode in="body"/><feMergeNode in="rimc"/><feMergeNode in="sp"/></feMerge>
 </filter></svg>
 <header><div class="in">
 <h1>Phân tích ván cờ</h1>
@@ -526,10 +548,11 @@ const BOARDS=[
  ['teal','Lam ngọc','#dcefed','#3f8f8a'],['tourney','Giải đấu','#f5f5f5','#4f7d5c'],['gray','Xám','#dcdcdc','#a0a0a0'],['marble','Cẩm thạch','#f2f2f2','#a9a9a9','marble'],
  ['stone','Đá','#d6d1c7','#8b857a','marble'],['dmarble','Cẩm thạch tối','#8a8a8a','#3c3c3c','marble'],['dark','Tối','#6b6b6b','#3a3a3a'],['night','Đêm','#566173','#1f2937']
 ].map(([id,n,l,d,t])=>({id,n,l,d,t}));
+const GLASS=[['g-cburnett','Thủy tinh','cburnett'],['g-merida','Thủy tinh Merida','merida'],['g-staunty','Thủy tinh chạm','staunty']].map(([id,n,base])=>({id,n,base,fx:1}));
 const METAL=[['m-staunty','Kim loại chạm','staunty'],['m-california','Kim loại cổ điển','california'],['m-cburnett','Bạc Lichess','cburnett'],['m-maestro','Bạc Maestro','maestro']].map(([id,n,base])=>({id,n,base,fx:1}));
 const IMGSETS=[['cburnett','Lichess'],['merida','Merida'],['california','California'],['cardinal','Cardinal'],['maestro','Maestro'],['staunty','Staunty'],['tatiana','Tatiana'],['fresca','Fresca'],['gioco','Gioco'],['dubrovny','Dubrovny'],['icpieces','IC'],['chessnut','Chessnut'],['fantasy','Fantasy'],['spatial','Spatial'],['celtic','Celtic'],['mpchess','MP Chess'],['anarcandy','Kẹo ngọt'],['papercut','Cắt giấy'],['pixel','Pixel'],['rhosgfx','Rhos'],['horsey','Horsey'],['shapes','Hình khối'],['alpha','Alpha'],['leipzig','Leipzig'],['companion','Companion'],['chess7','Chess7'],['caliente','Caliente'],['chessboart','ChessboArt'],['cooke','Cooke'],['firi','Firi'],['kiwen-suwi','Kiwen'],['minimal-warmth','Ấm áp'],['monarchy','Monarchy'],['pirouetti','Pirouetti'],['shahi-ivory-brown','Ngà voi'],['totoy','Totoy'],['xkcd','Nét vẽ tay'],['letter','Chữ cái']].map(([id,n])=>({id,n,img:1}));
-const isImg=id=>IMGSETS.some(x=>x.id===id)||METAL.some(x=>x.id===id);
-const baseOf=id=>{const m=METAL.find(x=>x.id===id);return m?m.base:id};
+const isImg=id=>IMGSETS.some(x=>x.id===id)||METAL.some(x=>x.id===id)||GLASS.some(x=>x.id===id);
+const baseOf=id=>{const m=METAL.find(x=>x.id===id)||GLASS.find(x=>x.id===id);return m?m.base:id};
 const URI={},asked={};
 function pieceSrc(set,k){
  const P=window.PS&&window.PS[set];
@@ -537,8 +560,8 @@ function pieceSrc(set,k){
  return URI[set+k]||(URI[set+k]=P[k].startsWith('data:')?P[k]:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(P[k]));
 }
 window.addEventListener('psload',()=>{drawBoard();if($('#set').open)drawSettings()});
-const pieceHTML=(c,t,set=S.pieces)=>{const u=isImg(set)&&pieceSrc(baseOf(set),c+t.toUpperCase());return u?`<img class="pc ${c}${set.startsWith('m-')?' fxm':''}" src="${u}" alt="" draggable="false">`:`<span class="pc ${c}">${GL[t]}</span>`};
-const PIECES=[...METAL,...IMGSETS,...[['classic','Cổ điển'],['bold','Viền đậm'],['gold','Vàng & đồng'],['ice','Băng'],['wood','Gỗ'],['marble','Cẩm thạch'],['gem','Ngọc lục & hồng ngọc'],['neon','Neon']].map(([id,n])=>({id,n}))];
+const pieceHTML=(c,t,set=S.pieces)=>{const u=isImg(set)&&pieceSrc(baseOf(set),c+t.toUpperCase());return u?`<img class="pc ${c}${set.startsWith('m-')?' fxm':set.startsWith('g-')?' fxg':''}" src="${u}" alt="" draggable="false">`:`<span class="pc ${c}">${GL[t]}</span>`};
+const PIECES=[...GLASS,...METAL,...IMGSETS,...[['classic','Cổ điển'],['bold','Viền đậm'],['gold','Vàng & đồng'],['ice','Băng'],['wood','Gỗ'],['marble','Cẩm thạch'],['gem','Ngọc lục & hồng ngọc'],['neon','Neon']].map(([id,n])=>({id,n}))];
 const ANIMS=[['off','Tắt',0,''],['slow','Chậm',420,'ease'],['medium','Trung bình (mặc định)',220,'ease'],['fast','Nhanh',110,'linear'],['nature','Tự nhiên',340,'cubic-bezier(.45,.05,.25,1)'],['arcade','Arcade',320,'cubic-bezier(.3,1.7,.55,1)'],['dynamic','Năng động',260,'cubic-bezier(.05,.9,.2,1)']].map(([id,n,d,e])=>({id,n,d,e}));
 const S={board:'ash',pieces:'m-staunty',anim:'medium',coords:true,hl:true,sound:true,arrows:true,engine:matchMedia('(pointer:coarse)').matches?'lite':'full'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('pt-set')||'{}'))}catch(e){}
