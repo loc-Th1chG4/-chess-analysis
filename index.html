@@ -793,7 +793,7 @@ function drawPlayers(){
 }
 function drawCoach(){
  const el=$('#coach');
- if(!G){el.innerHTML='<p class="empty">Dán PGN và bấm Phân tích.</p>';return}
+ if(!G){el.innerHTML='<p class="empty">Dán PGN hoặc link ván rồi bấm Phân tích, hoặc nhập tên tài khoản và bấm "Xem ván gần đây".</p>';return}
  if(cur===0){
   const o=document.createElement('div');
   o.innerHTML=`<b></b><p></p>`;o.querySelector('b').textContent=`${G.tags.White||'Trắng'} vs ${G.tags.Black||'Đen'} · ${G.tags.Result||''}`;
@@ -956,6 +956,7 @@ async function run(){
  vari=null;sel=null;
  const id=++runId,st=$('#status'),bar=$('#bar');
  {const txt=$('#pgn').value.trim();
+  if(!txt){st.textContent='Hãy dán PGN hoặc link ván vào ô trên trước.';$('#pgn').focus();return}
   if(/^(https?:\/\/|www\.)|^(chess\.com|lichess\.org)\//i.test(txt)&&!/\d\.\s*[a-hNBRQKO]/.test(txt)){
    try{const p=await fromLink(txt,st);if(id!==runId)return;$('#pgn').value=p}catch(e){st.textContent=e.message;return}}}
  try{G=parse($('#pgn').value)}catch(e){st.textContent=e.message;return}
@@ -985,7 +986,7 @@ async function run(){
  if(id===runId){st.textContent=`Xong ${G.plies.length} nước · độ sâu ${depth} · ${kind==='full'?'máy mạnh':'máy nhẹ'} · đã lưu`;saveGame(depth,kind)}
 }
 
-$('#pgn').value=SAMPLE;
+$('#pgn').value='';
 $('#eng').value=S.engine;
 $('#eng').onchange=run;
 $('#go').onclick=run;
@@ -1086,7 +1087,7 @@ $('#imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{
   if(w!=null){e.preventDefault();e.stopPropagation();S.boardW=setW(w);save();drawGraph()}});
 }
 applyTheme();drawSaved();
-if(games.length)openGame(games[0]);else{show();run()}
+show();$('#status').textContent=games.length?'Dán PGN / link ván, hoặc mở lại ván ở mục "Ván đã lưu".':'Dán PGN hoặc link ván rồi bấm Phân tích.';
 }
 </script>
 </body>
