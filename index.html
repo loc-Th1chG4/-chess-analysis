@@ -20,6 +20,12 @@ header p{margin:6px 0 0;color:#bfe0dc;font-size:15px}
 h2{font-size:17px;margin:0 0 10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 #pgnbox{margin-top:14px}
+#user{flex:1;min-width:170px;max-width:260px;background:var(--bg2,#1b1f24);color:inherit;border:1px solid #ffffff22;border-radius:8px;padding:8px 10px;font:inherit}
+#recentList{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin-top:8px;max-height:320px;overflow:auto}
+#recentList button{display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;min-height:0;padding:7px 10px;font-weight:400}
+#recentList .r{flex:none;width:22px;height:22px;border-radius:5px;display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff}
+#recentList .r.w{background:#5d9a2e}#recentList .r.l{background:#c0392b}#recentList .r.d{background:#777}
+#recentList small{opacity:.7;display:block;font-size:11.5px}
 textarea{width:100%;height:96px;font:13px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button,select,label.btn{font:600 15px "Be Vietnam Pro",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
@@ -216,7 +222,7 @@ img.pc.fxm{filter:url(#pcmetal) drop-shadow(0 2px 2px #0006)!important}
 </div></header>
 <main>
 <section class="card" id="pgnbox">
-<textarea id="pgn" spellcheck="false" aria-label="Mã PGN"></textarea>
+<textarea id="pgn" spellcheck="false" aria-label="Mã PGN hoặc link ván" placeholder="Dán PGN hoặc link ván (chess.com / lichess) vào đây"></textarea>
 <div class="row" style="margin-top:8px">
 <button class="pri" id="go">Phân tích</button>
 <select id="depth" aria-label="Độ sâu">
@@ -232,6 +238,12 @@ img.pc.fxm{filter:url(#pcmetal) drop-shadow(0 2px 2px #0006)!important}
 <span id="status">Đang tải…</span>
 </div>
 <div class="prog"><i id="bar"></i></div>
+<div class="row" id="fetchrow" style="margin-top:10px">
+<input id="user" placeholder="Tên tài khoản (vd: th4nhLcc)" aria-label="Tên tài khoản" autocomplete="off" spellcheck="false">
+<select id="site" aria-label="Trang chơi cờ"><option value="cc">chess.com</option><option value="li">lichess</option></select>
+<button id="recent">Xem ván gần đây</button>
+</div>
+<div id="recentList"></div>
 </section>
 
 <div class="grid">
@@ -903,9 +915,49 @@ function openGame(g){
 }
 
 // ---------- run ----------
+// ---- fetch games from links / accounts (public APIs of chess.com and lichess) ----
+const CCDRAW=['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient'];
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status===404?'Không tìm thấy (kiểm tra lại tên hoặc link)':'Lỗi tải dữ liệu ('+r.status+')');return r.json()}
+async function ccArchives(u){return (await getJSON(`https://api.chess.com/pub/player/${encodeURIComponent(u.toLowerCase())}/games/archives`)).archives.slice().reverse()}
+async function fromLink(txt,st){
+ let m=txt.match(/lichess\.org\/(?:game\/export\/)?([a-zA-Z0-9]{8})/);
+ if(m){st.textContent='Đang lấy ván từ lichess…';const r=await fetch(`https://lichess.org/game/export/${m[1]}?clocks=true&evals=false`,{headers:{Accept:'application/x-chess-pgn'}});if(!r.ok)throw new Error('Không lấy được ván lichess ('+r.status+')');return r.text()}
+ m=txt.match(/chess\.com\/(?:analysis\/)?(?:game\/(?:live|daily)|live\/game|daily\/game|game)\/(\d+)/);
+ if(m){const id=m[1],u=$('#user').value.trim();
+  if(!u)throw new Error('Link chess.com: nhập tên tài khoản của một trong hai người chơi vào ô "Tên tài khoản" bên dưới rồi bấm Phân tích lại.');
+  S.user=u;S.site='cc';save();
+  const arcs=await ccArchives(u);
+  for(let i=0;i<arcs.length;i++){st.textContent=`Đang tìm ván trên chess.com (tháng ${i+1}/${arcs.length})…`;
+   const g=(await getJSON(arcs[i])).games.find(x=>x.url&&x.url.endsWith('/'+id));if(g&&g.pgn)return g.pgn}
+  throw new Error('Không tìm thấy ván này trong lịch sử của '+u+'. Kiểm tra lại tên tài khoản.')}
+ throw new Error('Link này không phải ván cờ chess.com hoặc lichess.')}
+async function showRecent(){
+ const u=$('#user').value.trim(),site=$('#site').value,box=$('#recentList'),st=$('#status');
+ if(!u){st.textContent='Nhập tên tài khoản trước.';$('#user').focus();return}
+ S.user=u;S.site=site;save();box.innerHTML='';st.textContent='Đang tải ván gần đây…';
+ let list=[];
+ try{
+  if(site==='cc'){const arcs=await ccArchives(u);for(const a of arcs.slice(0,3)){const gs=(await getJSON(a)).games.filter(g=>g.pgn&&(g.rules||'chess')==='chess').reverse();
+    for(const g of gs){const me=g.white.username.toLowerCase()===u.toLowerCase()?'white':'black',op=me==='white'?g.black:g.white,r=g[me].result;
+     list.push({pgn:g.pgn,op:op.username,opR:op.rating,res:r==='win'?'w':CCDRAW.includes(r)?'d':'l',tc:g.time_class,date:new Date(g.end_time*1000),col:me})}
+    if(list.length>=40)break}}
+  else{const r=await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(u)}?max=40&clocks=true&opening=true&pgnInJson=true`,{headers:{Accept:'application/x-ndjson'}});
+   if(!r.ok)throw new Error(r.status===404?'Không tìm thấy tài khoản lichess':'Lỗi tải ('+r.status+')');
+   for(const line of (await r.text()).split('\n')){if(!line.trim())continue;const g=JSON.parse(line),me=(g.players.white.user?.name||'').toLowerCase()===u.toLowerCase()?'white':'black',op=g.players[me==='white'?'black':'white'];
+    list.push({pgn:g.pgn,op:op.user?.name||'AI',opR:op.rating||'',res:!g.winner?'d':g.winner===me?'w':'l',tc:g.speed,date:new Date(g.lastMoveAt||g.createdAt),col:me})}}
+ }catch(e){st.textContent=e.message;return}
+ if(!list.length){st.textContent='Không có ván nào gần đây.';return}
+ st.textContent=`${list.length} ván gần đây của ${u}. Bấm vào một ván để phân tích.`;
+ const TC={bullet:'Cờ đạn',blitz:'Cờ chớp',rapid:'Cờ nhanh',daily:'Theo ngày',classical:'Cổ điển',ultraBullet:'Siêu tốc',correspondence:'Thư tín'};
+ box.innerHTML=list.slice(0,40).map((g,i)=>`<button data-rg="${i}"><span class="r ${g.res}">${g.res==='w'?'T':g.res==='l'?'B':'H'}</span><span>${g.col==='white'?'⚪':'⚫'} vs <b>${esc(g.op)}</b> ${g.opR?`(${g.opR})`:''}<small>${TC[g.tc]||g.tc||''} · ${g.date.toLocaleDateString('vi-VN')} ${g.date.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}</small></span></button>`).join('');
+ box.onclick=e=>{const b=e.target.closest('[data-rg]');if(!b)return;$('#pgn').value=list[+b.dataset.rg].pgn;run();$('#pgnbox').nextElementSibling?.scrollIntoView({behavior:'smooth'})};
+}
 async function run(){
  vari=null;sel=null;
  const id=++runId,st=$('#status'),bar=$('#bar');
+ {const txt=$('#pgn').value.trim();
+  if(/^(https?:\/\/|www\.)|^(chess\.com|lichess\.org)\//i.test(txt)&&!/\d\.\s*[a-hNBRQKO]/.test(txt)){
+   try{const p=await fromLink(txt,st);if(id!==runId)return;$('#pgn').value=p}catch(e){st.textContent=e.message;return}}}
  try{G=parse($('#pgn').value)}catch(e){st.textContent=e.message;return}
  {const o=games.find(x=>x.key===gameKey(G,+$('#depth').value,$('#eng').value));if(o){openGame(o);return}}
  G.end=ending();ev=[];cls=G.plies.map(()=>null);cur=0;show();
@@ -937,6 +989,8 @@ $('#pgn').value=SAMPLE;
 $('#eng').value=S.engine;
 $('#eng').onchange=run;
 $('#go').onclick=run;
+$('#user').value=S.user||'';$('#site').value=S.site||'cc';
+$('#recent').onclick=showRecent;$('#user').addEventListener('keydown',e=>{if(e.key==='Enter')showRecent()});
 $('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{$('#pgn').value=t;run()})};
 $('#b0').onclick=()=>{cur=0;show()};
 $('#b1').onclick=()=>{cur--;show()};
